@@ -1,4 +1,5 @@
 #include "scale.hpp"
+#include "log.hpp"
 #include <MathBuffer.h>
 #include <AiEsp32RotaryEncoder.h>
 #include <Preferences.h>
@@ -87,64 +88,64 @@ void rotary_onButtonClick()
   else if(scaleStatus == STATUS_OFFSET_WARNING){
     scaleStatus = STATUS_IN_SUBMENU;
     currentSetting = MENU_ITEM_OFFSET;
-    Serial.println("Offset Menu from Warning");
+    Log.println("Offset Menu from Warning");
     rotaryEncoder.setAcceleration(0);
   }
   else if(scaleStatus == STATUS_MANUAL_IN_PROGRESS) {
     grinderToggle();
     scaleStatus = STATUS_GRINDING_FINISHED;
     finishedGrindingAt = millis();
-    Serial.println("Finished Grinding");
+    Log.println("Finished Grinding");
   }
   else if(scaleStatus == STATUS_IN_MENU){
     if(currentMenuItem == MENU_ITEM_EXIT){
       scaleStatus = STATUS_EMPTY;
       rotaryEncoder.setAcceleration(100);
-      Serial.println("Exited Menu");
+      Log.println("Exited Menu");
     }
     else if (currentMenuItem == MENU_ITEM_MANUAL_GRIND)
     {
       // grinderToggle();
       scaleStatus = STATUS_MANUAL_READY;
       currentSetting = MENU_ITEM_MANUAL_GRIND;
-      Serial.println("Manual Grind Menu");
+      Log.println("Manual Grind Menu");
     }
     else if (currentMenuItem == MENU_ITEM_OFFSET){
       scaleStatus = STATUS_IN_SUBMENU;
       currentSetting = MENU_ITEM_OFFSET;
-      Serial.println("Offset Menu");
+      Log.println("Offset Menu");
     }
     else if (currentMenuItem == MENU_ITEM_CUP_WEIGHT)
     {
       scaleStatus = STATUS_IN_SUBMENU;
       currentSetting = MENU_ITEM_CUP_WEIGHT;
-      Serial.println("Cup Menu");
+      Log.println("Cup Menu");
     }
     else if (currentMenuItem == MENU_ITEM_CALIBRATE)
     {
       scaleStatus = STATUS_IN_SUBMENU;
       currentSetting = MENU_ITEM_CALIBRATE;
-      Serial.println("Calibration Menu");
+      Log.println("Calibration Menu");
       printPreferencesToSerial();
     }
     else if (currentMenuItem == MENU_ITEM_SCALE_MODE)
     {
       scaleStatus = STATUS_IN_SUBMENU;
       currentSetting = MENU_ITEM_SCALE_MODE;
-      Serial.println("Scale Mode Menu");
+      Log.println("Scale Mode Menu");
     }
     else if (currentMenuItem == MENU_ITEM_GRINDING_MODE)
     {
       scaleStatus = STATUS_IN_SUBMENU;
       currentSetting = MENU_ITEM_GRINDING_MODE;
-      Serial.println("Grind Mode Menu");
+      Log.println("Grind Mode Menu");
     }
     else if (currentMenuItem == MENU_ITEM_RESET)
     {
       scaleStatus = STATUS_IN_SUBMENU;
       currentSetting = MENU_ITEM_RESET;
       greset = false;
-      Serial.println("Reset Menu");
+      Log.println("Reset Menu");
       printPreferencesToSerial();
     }
   }
@@ -161,7 +162,7 @@ void rotary_onButtonClick()
     {
       if(scaleWeight > 30){       //prevent accidental setting with no cup
         setCupWeight = scaleWeight;
-        Serial.println(setCupWeight);
+        Log.println(setCupWeight);
         
         preferences.begin("scale", false);
         preferences.putDouble("cup", setCupWeight);
@@ -233,12 +234,12 @@ void rotary_loop()
     
     if(scaleStatus == STATUS_EMPTY){
         int newValue = rotaryEncoder.readEncoder();
-        Serial.print("Value: ");
+        Log.print("Value: ");
 
         setWeight += ((float)newValue - (float)encoderValue) / 10 * encoderDir;
 
         encoderValue = newValue;
-        Serial.println(newValue);
+        Log.println(newValue);
         preferences.begin("scale", false);
         preferences.putDouble("setWeight", setWeight);
         preferences.end();
@@ -248,12 +249,12 @@ void rotary_loop()
       currentMenuItem = (currentMenuItem + (newValue - encoderValue) * encoderDir) % menuItemsCount;
       currentMenuItem = currentMenuItem < 0 ? menuItemsCount + currentMenuItem : currentMenuItem;
       encoderValue = newValue;
-      Serial.println(currentMenuItem);
+      Log.println(currentMenuItem);
     }
     else if(scaleStatus == STATUS_IN_SUBMENU){
       if(currentSetting == MENU_ITEM_OFFSET){ //offset menu
         int newValue = rotaryEncoder.readEncoder();
-        Serial.print("Value: ");
+        Log.print("Value: ");
 
         offset += ((float)newValue - (float)encoderValue) * encoderDir / 10;
         encoderValue = newValue;
@@ -289,7 +290,7 @@ void readEncoderISR()
 }
 
 void tareScale() {
-  Serial.println("Taring scale");
+  Log.println("Taring scale");
   loadcell.tare(TARE_MEASURES);
   lastTareAt = millis();
 }
@@ -298,9 +299,9 @@ void calibrateScale() {
   preferences.begin("scale", false);
   double existingCalibrationFactor = preferences.getDouble("calibration");
   calibrationFactor = existingCalibrationFactor * (scaleWeight / 100);
-  Serial.printf("New calibration: %f. Existing calibration: %f, Scale weight: %f\n", calibrationFactor, existingCalibrationFactor, scaleWeight);
+  Log.printf("New calibration: %f. Existing calibration: %f, Scale weight: %f\n", calibrationFactor, existingCalibrationFactor, scaleWeight);
   if (isnan(calibrationFactor) || calibrationFactor == 0.0) {
-    Serial.println("Resetting calibration because weight is NaN or 0.0");
+    Log.println("Resetting calibration because weight is NaN or 0.0");
     calibrationFactor = (double(LOADCELL_SCALE_FACTOR));
     calibrationError = true;
   }
@@ -317,19 +318,18 @@ void updateScale( void * parameter) {
 
   for (;;) {
     if (lastTareAt == 0) {
-      Serial.println("retaring scale");
-      Serial.println("current offset");
-      Serial.println(offset);
+      Log.println("retaring scale");
+      Log.printf("current offset: %f\n", offset);
       tareScale();
     }
-    if (loadcell.wait_ready_timeout(300)) {
+    if (loadcell.wait_ready_timeout(HX711_WAIT_TIMEOUT)) {
       lastEstimate = kalmanFilter.updateEstimate(loadcell.get_units(LOADCELL_NUMBER_READINGS)); // Update the kalman filter, but don't use the value
       scaleWeight = lastEstimate;
       scaleLastUpdatedAt = millis();
       weightHistory.push(scaleWeight);
       scaleReady = true;
     } else {
-      Serial.println("HX711 not found.");
+      Log.println("HX711 not found.");
       scaleReady = false;
     }
   }
@@ -357,16 +357,16 @@ void scaleStatusLoop(void *p) {
         lastTareAt = 0;
         scaleStatus = STATUS_TARING;
         wakeDisp = 1;
-        Serial.println("Taring scale");
+        Log.println("Setting scale status to taring");
       }
 
       // if the offset has changed outside of the tolerance for this grinder, show warning
-      if (ABS(offset - EXPECTED_OFFSET) >= 0.3 && WARNING_ON_OFFSET) {
-        scaleStatus = STATUS_OFFSET_WARNING;
-        Serial.printf("Offset warning, expected: %f, actual: %f\n", EXPECTED_OFFSET, offset);
-        wakeDisp = 1;
-        continue;
-      }
+      // if (ABS(offset - EXPECTED_OFFSET) >= 0.3 && WARNING_ON_OFFSET) {
+      //   scaleStatus = STATUS_OFFSET_WARNING;
+      //   Log.printf("Offset warning, expected: %f, actual: %f\n", EXPECTED_OFFSET, offset);
+      //   wakeDisp = 1;
+      //   continue;
+      // }
 
       // wake up display if a weight is detected on the scale
       if (ABS(weightHistory.minSince((int64_t)millis() - 1000)) > WAKE_UP_WEIGHT_TOLERANCE 
@@ -385,7 +385,7 @@ void scaleStatusLoop(void *p) {
       {
         // using average over last 500ms as empty cup weight
         wakeDisp = 1;
-        Serial.println("Starting grinding");
+        Log.println("Starting grinding");
         cupWeightEmpty = weightHistory.averageSince((int64_t)millis() - 500);
         scaleStatus = STATUS_GRINDING_IN_PROGRESS;
         
@@ -398,7 +398,7 @@ void scaleStatusLoop(void *p) {
         continue;
       }
     } else if (scaleStatus == STATUS_MANUAL_READY) {
-      Serial.println("Starting grinding");
+      Log.println("Starting grinding");
       cupWeightEmpty = weightHistory.averageSince((int64_t)millis() - 500);
       scaleStatus = STATUS_MANUAL_IN_PROGRESS;
       
@@ -416,18 +416,18 @@ void scaleStatusLoop(void *p) {
         grinderToggle();
         scaleStatus = STATUS_GRINDING_FAILED;
       }
-      //Serial.printf("Scale mode: %d\n", scaleMode);
-      //Serial.printf("Started grinding at: %d\n", startedGrindingAt);
-      //Serial.printf("Weight: %f\n", cupWeightEmpty - scaleWeight);
+      //Log.printf("Scale mode: %d\n", scaleMode);
+      //Log.printf("Started grinding at: %d\n", startedGrindingAt);
+      //Log.printf("Weight: %f\n", cupWeightEmpty - scaleWeight);
       if (scaleMode && (startedGrindingAt == 0) && ((scaleWeight - cupWeightEmpty) >= 0.1))
       {
-        Serial.printf("Started grinding at: %d\n", millis());
+        Log.printf("Started grinding at: %d\n", millis());
         startedGrindingAt = millis();
         continue;
       }
 
       if (((millis() - startedGrindingAt) > MAX_GRINDING_TIME) && !scaleMode) {
-        Serial.println("Failed because grinding took too long");
+        Log.println("Failed because grinding took too long");
         
         grinderToggle();
         scaleStatus = STATUS_GRINDING_FAILED;
@@ -437,7 +437,7 @@ void scaleStatusLoop(void *p) {
       if ( ((millis() - startedGrindingAt) > GRINDING_DELAY_TOLERANCE) // started grinding at least 3s ago
             && ((scaleWeight - weightHistory.firstValueOlderThan(millis() - 2000)) < 0.5) // less than a gram has been grinded in the last 2 second
             && !scaleMode) {
-        Serial.println("Failed because no change in weight was detected");
+        Log.println("Failed because no change in weight was detected");
         
         grinderToggle();
         scaleStatus = STATUS_GRINDING_FAILED;
@@ -446,7 +446,7 @@ void scaleStatusLoop(void *p) {
 
       // if (weightHistory.minSince((int64_t)millis() - 200) < (cupWeightEmpty - CUP_DETECTION_TOLERANCE) 
       //       && !scaleMode) {
-      //   Serial.printf("Failed because weight too low, min: %f, min value: %f\n", weightHistory.minSince((int64_t)millis() - 200), CUP_WEIGHT + CUP_DETECTION_TOLERANCE);
+      //   Log.printf("Failed because weight too low, min: %f, min value: %f\n", weightHistory.minSince((int64_t)millis() - 200), CUP_WEIGHT + CUP_DETECTION_TOLERANCE);
         
       //   grinderToggle();
       //   scaleStatus = STATUS_GRINDING_FAILED;
@@ -458,7 +458,7 @@ void scaleStatusLoop(void *p) {
       }
 
       if (weightHistory.maxSince((int64_t)millis() - 200) >= (cupWeightEmpty + setWeight + currentOffset)) {
-        Serial.println("Finished grinding");
+        Log.println("Finished grinding");
         finishedGrindingAt = millis();
         
         grinderToggle();
@@ -468,15 +468,17 @@ void scaleStatusLoop(void *p) {
     } else if (scaleStatus == STATUS_GRINDING_FINISHED) {
       double currentWeight = weightHistory.averageSince((int64_t)millis() - 500);
       if (scaleWeight < 5) {
-        Serial.println("Going back to empty");
+        Log.println("Going back to empty");
         startedGrindingAt = 0;
         scaleStatus = STATUS_EMPTY;
         continue;
       }
+      // We no longer adjust the offset after grinding, it's now done by the user manually
       else if ((currentWeight != (setWeight + cupWeightEmpty)) 
                 && ((millis() - finishedGrindingAt) > 1500)
                 && newOffset)
       {
+        Log.printf("Adjusting offset from %f to %f\n", offset, offset + (setWeight + cupWeightEmpty - currentWeight));
         offset += (setWeight + cupWeightEmpty - currentWeight);
         if(ABS(offset) >= setWeight){
           offset = COFFEE_DOSE_OFFSET;
@@ -489,7 +491,7 @@ void scaleStatusLoop(void *p) {
     } else if (scaleStatus == STATUS_GRINDING_FAILED) {
       // Will reset when the portafilter is removed from the scale
       if (scaleWeight < GRINDING_FAILED_WEIGHT_TO_RESET) {
-        Serial.println("Going back to empty");
+        Log.println("Going back to empty");
         scaleStatus = STATUS_EMPTY;
         continue;
       }
@@ -508,12 +510,12 @@ void scaleStatusLoop(void *p) {
 
 void printPreferencesToSerial() {
         preferences.begin("scale", true);
-        Serial.printf("Calibration: %f\n", preferences.getDouble("calibration"));
-        Serial.printf("Dose weight: %f\n", preferences.getDouble("setWeight"));
-        Serial.printf("Offset time: %f\n", preferences.getDouble("offset"));
-        Serial.printf("Cup weight: %f\n", preferences.getDouble("cup"));
-        Serial.printf("Scale mode: %d\n", preferences.getBool("scaleMode"));
-        Serial.printf("Grind mode: %d\n", preferences.getBool("grindMode"));
+        Log.printf("Calibration: %f\n", preferences.getDouble("calibration"));
+        Log.printf("Dose weight: %f\n", preferences.getDouble("setWeight"));
+        Log.printf("Offset time: %f\n", preferences.getDouble("offset"));
+        Log.printf("Cup weight: %f\n", preferences.getDouble("cup"));
+        Log.printf("Scale mode: %d\n", preferences.getBool("scaleMode"));
+        Log.printf("Grind mode: %d\n", preferences.getBool("grindMode"));
         preferences.end();  
 }
 

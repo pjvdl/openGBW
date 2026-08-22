@@ -4,11 +4,12 @@
 #include <SPI.h>
 #include <U8g2lib.h>
 
-extern const unsigned int SLEEP_AFTER_MS;
 extern bool dispAsleep;
 
 // Define for a larger SH1106 OLED display
 #define OLED_1_3
+
+#define SLEEP_AFTER_MS 120 * 1000 // sleep after 2 minutes
 
 #define DISPLAY_RESET_PIN 16
 #define DISPLAY_CLOCK_PIN 17

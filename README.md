@@ -33,7 +33,7 @@ The included 3D Models are adapted to the Eureka Mignon XL, and Eureka Mignon Cl
 
 - changed IO pins to match [ESP32-S3-DevKitC-1](https://docs.platformio.org/en/latest/boards/espressif32/esp32-s3-devkitc-1.html) (44 pin) board
 - updated 3D base to suit older Eureka Mignon (now known as the Mignon Classico) and to include mount points for electronic components
-- The older Mignon doesn't include a 5V power supply, so we use a VREG7805 linear power regulator to take a 5V power supply from the 12V DC power, connected via a soldered 12V takeoff. We could use a buck converter here instead, but a linear converter is simpler and heat dissipation shouldn't be an issue with the small currents involved. 
+- The older Mignon doesn't include a 5V power supply, so we use a buck transformer to take a 5V power supply from the 12V DC power, connected via a soldered 12V takeoff. We could use a buck converter here instead, but a linear converter is simpler and heat dissipation shouldn't be an issue with the small currents involved. 
 - added a rotary encoder to select weight and navigate menus
 - made everything user configurable without having to compile your custom firmware
 - dynamically adjust the weight offset after each grind

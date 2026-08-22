@@ -8,7 +8,6 @@ U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, DISPLAY_RESET_PIN, DISPLAY_CLO
 
 TaskHandle_t DisplayTask;
 
-const unsigned int SLEEP_AFTER_MS = 60 * 1000; // sleep after 60 seconds
 bool dispAsleep = false;
 
 void CenterPrintToScreen(char const *str, u8g2_uint_t y) {

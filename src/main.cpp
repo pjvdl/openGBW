@@ -5,13 +5,14 @@
 
 #include "display.hpp"
 #include "scale.hpp"
+#include "log.hpp"
 
 WiFiClient espClient;
 PubSubClient client(espClient);
 
 //wifi not used for now. Maybe OTA later
-const char *ssid = "ssid"; // Change this to your WiFi SSID
-const char *password = "pw"; // Change this to your WiFi password
+const char *ssid = "VDL"; // Change this to your WiFi SSID
+const char *password = "granny6granny6"; // Change this to your WiFi password
 long lastReconnectAttempt = 0;
 
 
@@ -47,37 +48,39 @@ void setup() {
   while(!Serial){
     delay(50);
   }
-  Serial.println("Serial line initialised");
+  Log.println("Serial line initialised");
   printf("Hello world!\n");
   
   
   setupDisplay();
   setupScale();
 
-  Serial.println();
-  Serial.println("******************************************************");
-  // Serial.print("Connecting to ");
-  // Serial.println(ssid);
+  Log.println();
+  Log.println("******************************************************");
+  Log.print("Connecting to ");
+  Log.println(ssid);
 
-  // WiFi.begin(ssid, password);
+  WiFi.begin(ssid, password);
 
-  // while (WiFi.status() != WL_CONNECTED) {
-  //   delay(500);
-  //   Serial.print(".");
-  // }
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Log.print(".");
+  }
 
-  // Serial.println("");
-  // Serial.println("WiFi connected");
-  // Serial.println("IP address: ");
-  // Serial.println(WiFi.localIP());
-  // lastReconnectAttempt = 0;
-  // client.setServer("192.168.1.201", 1883);
+  Log.println("");
+  Log.println("WiFi connected");
+  Log.println("IP address: ");
+  Log.println(WiFi.localIP());
+  setupRemoteDebug("opengbw");
+  Log.println("Remote debug telnet on port 23");
+  lastReconnectAttempt = 0;
+  client.setServer("192.168.3.232", 1883);
 }
 
 boolean reconnect() {
   if (client.connect("coffee-scale")) {
     // Once connected, publish an announcement...
-    Serial.println("Connected to MQTT");
+    Log.println("Connected to MQTT");
   }
   return client.connected();
 }
@@ -96,5 +99,6 @@ void loop() {
   //   client.loop();
   // }
   //rotary_loop();
-  delay(1000);
+  handleRemoteDebug();
+  delay(10);
 }
